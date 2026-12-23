@@ -18,6 +18,10 @@ import Vision
 final class ProbeModel {
     @ObservationIgnored let localConnection = CellUseTunnelController(
         providerBundleIdentifier: (Bundle.main.bundleIdentifier ?? "com.example.skydive") + ".tunnel")
+    var hasExternalTunnelRoute: Bool {
+        guard let route = try? ConnectionRoute(mode: .localVPN, peer: "10.7.0.1") else { return false }
+        return VPNRouteCheck.status(for: route) == .tunnel
+    }
     private(set) var advertising = false
     private(set) var pairedNow = false
     private(set) var justPairedDevice: DeviceSummary?

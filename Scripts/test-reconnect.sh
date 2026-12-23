@@ -18,6 +18,7 @@ import Foundation
     static let shared = MockDefaults()
     var values = [String:Any]()
     func string(forKey key:String) -> String? { values[key] as? String }
+    func bool(forKey key:String) -> Bool { values[key] as? Bool ?? false }
     func set(_ value:Any,forKey key:String) { values[key] = value }
 }
 struct DeviceSummary {
@@ -46,6 +47,7 @@ struct Frame {
     var initialized = false, backgrounded = false, canStart = true, discoveryActive = false
     var phoneReady:Bool { hasSession && latestFrame?.metadata.orientation == .portrait }
     let localConnection = Tunnel()
+    var hasExternalTunnelRoute = false
     var devices = [DeviceSummary(id:.init(rawValue:"one"))]
     var opened:String?
     var fail = false
@@ -101,6 +103,17 @@ struct Frame {
         await idle.stop()
         try await idle.restorePhone()
         precondition(idle.readyToStream && idle.opened == "one")
+        // External VPN route (e.g. modified sing-box) skips embedded tunnel startup.
+        let ext = ProbeModel()
+        ext.hasExternalTunnelRoute = true
+        try await ext.restorePhone()
+        precondition(ext.localConnection.calls == 0 && ext.readyToStream)
+        // Strict external VPN mode refuses to hijack the VPN slot when no tunnel route exists.
+        let missing = ProbeModel()
+        MockDefaults.shared.values["tunnel.useExternalVPN"] = true
+        do { try await missing.restorePhone(); fatalError() } catch GlideReconnectError.tunnel {}
+        precondition(missing.localConnection.calls == 0)
+        MockDefaults.shared.values["tunnel.useExternalVPN"] = false
         print("Reconnect, cancellation and repeated screenshot sessions passed")
     }
 }

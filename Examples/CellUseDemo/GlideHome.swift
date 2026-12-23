@@ -121,7 +121,10 @@ struct GlideHome: View {
                 guard !Task.isCancelled else { return }
                 switch error as? GlideReconnectError {
                 case .pairing, .choose: setup = true
-                case .tunnel: problem = "Skydive couldn’t start its local VPN. Check for another active VPN and try again."
+                case .tunnel:
+                    problem = UserDefaults.standard.bool(forKey:"tunnel.useExternalVPN")
+                        ? "Start sing-box (with Skydive loopback) first, then tap Start again."
+                        : "Skydive couldn’t start its local VPN. Check for another active VPN and try again."
                 case .network: problem = "Check Wi-Fi and Skydive’s Local Network permission, then try again."
                 case .portrait: problem = "Hold your iPhone upright and tap Start again."
                 case .busy: problem = "Phone control is busy. Try again in a moment."
@@ -339,6 +342,7 @@ private struct SkydiveSettings: View {
     @AppStorage("skydive.shareConsent.v2") private var consent = false
     @AppStorage("launch.disabled") private var launchDisabled = false
     @AppStorage("launch.alarmRoutine") private var alarmRoutine = false
+    @AppStorage("tunnel.useExternalVPN") private var useExternalVPN = false
     @State private var checkingPhone = false
     @State private var screenCheck = ""
     @State private var confirmSignOut = false
@@ -369,6 +373,7 @@ private struct SkydiveSettings: View {
                     Button { destination = .phone } label: {
                         Label("Phone control",systemImage:"iphone")
                     }
+                    Toggle("Use external VPN (sing-box)",isOn:$useExternalVPN)
                     NavigationLink {
                         Form {
                             Section("Set up the Action Button") {

@@ -212,7 +212,9 @@ struct PhoneSetup: View {
 
     private func disconnect() {
         work?.cancel()
-        model.localConnection.disconnect()
+        if model.localConnection.status == .connected || model.localConnection.status == .connecting {
+            model.localConnection.disconnect()
+        }
         stage = .welcome
         work = Task { await model.stop() }
     }
@@ -224,10 +226,16 @@ struct PhoneSetup: View {
         work = Task {
             if model.hasSession || model.agentRun != nil || model.initialized { await model.stop() }
             guard !Task.isCancelled else { return }
-            do { try await model.localConnection.connect(displayName:"Skydive") }
-            catch {
-                if !Task.isCancelled { fail("Allow Skydive to add a VPN configuration. If another VPN is active, pause it first.") }
-                return
+            if !model.hasExternalTunnelRoute {
+                if UserDefaults.standard.bool(forKey:"tunnel.useExternalVPN") {
+                    fail("Start sing-box (with Skydive loopback) first, then try again.")
+                    return
+                }
+                do { try await model.localConnection.connect(displayName:"Skydive") }
+                catch {
+                    if !Task.isCancelled { fail("Allow Skydive to add a VPN configuration. If another VPN is active, pause it first.") }
+                    return
+                }
             }
             guard !Task.isCancelled else { return }
             await model.prepare()
